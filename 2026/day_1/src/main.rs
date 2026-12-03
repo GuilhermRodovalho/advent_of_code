@@ -1,42 +1,32 @@
 use std::{
+    cmp::Reverse,
     collections::HashMap,
-    fs::File,
-    io::{BufRead, BufReader},
+    fs::{self},
 };
 
 fn main() {
-    let f = File::open("input.txt").unwrap();
-    let file_reader = BufReader::new(f);
+    let data = fs::read_to_string("input.txt").unwrap();
 
-    let mut numbers = HashMap::new();
-    for line in file_reader.lines() {
-        let number: i32 = match line {
-            Ok(v) => v.parse().unwrap(),
-            Err(_) => break,
-        };
+    let mut numbers: HashMap<i32, u64> = HashMap::new();
+    for line in data.lines() {
+        let number: i32 = line.parse().unwrap();
 
-        numbers
-            .entry(number)
-            .and_modify(|old| *old += 1)
-            .or_insert(1);
+        *numbers.entry(number).or_insert(0) += 1;
     }
 
-    let mut numbers: Vec<_> = numbers.iter().collect();
-    numbers.sort_by(|a, b| b.1.cmp(a.1));
+    let mut numbers: Vec<_> = numbers.into_iter().collect();
+    numbers.sort_unstable_by_key(|&(n, c)| (Reverse(c), n));
 
     // first part
-    let mut result = 1;
-    for k in numbers.iter().take(3) {
-        println!("{}", k.0);
-        result *= k.0;
-    }
+    let result: u64 = numbers.iter().take(3).map(|&(n, _)| n as u64).product();
     println!("{}", result);
 
     // second part
-    let mut result = 1;
-    for k in numbers.iter().rev().take(3) {
-        println!("{}", k.0);
-        result *= k.0;
-    }
+    let result: u64 = numbers
+        .iter()
+        .rev()
+        .take(3)
+        .map(|&(n, _)| n as u64)
+        .product();
     println!("{}", result);
 }
