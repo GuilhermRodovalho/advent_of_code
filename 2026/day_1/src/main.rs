@@ -33,9 +33,8 @@ fn main() {
     println!("{}", result);
 
     // second part
-    numbers.sort_by_key(|a| a.1);
     let mut result = 1;
-    for k in numbers.iter().take(3) {
+    for k in numbers.iter().rev().take(3) {
         println!("{}", k.0);
         result *= k.0;
     }
