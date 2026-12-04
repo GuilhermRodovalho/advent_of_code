@@ -17,6 +17,20 @@ pub enum ParseFieldError {
     },
 }
 
+impl Field {
+    fn is_tree(&self, i: isize, j: isize) -> bool {
+        if i < 0
+            || j < 0
+            || i > self.cells.len() as isize
+            || j > self.cells.first().unwrap().len() as isize
+        {
+            return false;
+        }
+
+        return *self.cells.get(i as usize).unwrap().get(j as usize).unwrap() == '#';
+    }
+}
+
 impl FromStr for Field {
     type Err = ParseFieldError;
 
@@ -42,13 +56,14 @@ fn main() {
     let field: Field = input.parse().unwrap();
     let mut total_squares = 0;
 
+    // part 1
     for (i, row) in field.cells.iter().enumerate() {
         for (j, element) in row.iter().enumerate() {
             if *element == '.' {
                 continue;
             }
 
-            let sides = identify_sides(&field, i, j);
+            let sides = identify_sides_on_same_row(&field, i, j);
             if let Some(sides) = sides {
                 let squares = verifiy_matches(&field, &sides, (i, j));
                 total_squares += squares;
@@ -59,13 +74,13 @@ fn main() {
     println!("result {}", total_squares);
 }
 
-fn identify_sides(field: &Field, i: usize, j: usize) -> Option<Vec<usize>> {
+fn identify_sides_on_same_row(field: &Field, i: usize, j: usize) -> Option<Vec<usize>> {
     let mut possible_options = Vec::new();
-    for (position, element) in field.cells.get(i).unwrap().iter().enumerate() {
+    for (position, _) in field.cells.get(i).unwrap().iter().enumerate() {
         if position <= j {
             continue;
         }
-        if *element == '#' {
+        if field.is_tree(i as isize, position as isize) {
             possible_options.push(position);
         }
     }
@@ -83,20 +98,11 @@ fn verifiy_matches(field: &Field, sides: &Vec<usize>, position: (usize, usize)) 
             continue;
         }
 
-        if *field
-            .cells
-            .get(position.0 + side_length)
-            .unwrap()
-            .get(position.1)
-            .unwrap()
-            == '#'
-            && *field
-                .cells
-                .get(position.0 + side_length)
-                .unwrap()
-                .get(position.1 + side_length)
-                .unwrap()
-                == '#'
+        if field.is_tree((position.0 + side_length) as isize, position.1 as isize)
+            && field.is_tree(
+                (position.0 + side_length) as isize,
+                (position.1 + side_length) as isize,
+            )
         {
             matches += 1;
         }
