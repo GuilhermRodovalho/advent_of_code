@@ -21,13 +21,26 @@ impl Field {
     fn is_tree(&self, i: isize, j: isize) -> bool {
         if i < 0
             || j < 0
-            || i > self.cells.len() as isize
-            || j > self.cells.first().unwrap().len() as isize
+            || i >= self.cells.len() as isize
+            || j >= self.cells.first().unwrap().len() as isize
         {
             return false;
         }
 
         return *self.cells.get(i as usize).unwrap().get(j as usize).unwrap() == '#';
+    }
+
+    fn trees_coordinates(&self) -> Vec<(isize, isize)> {
+        let mut trees = Vec::new();
+        for (i, row) in self.cells.iter().enumerate() {
+            for (j, _) in row.iter().enumerate() {
+                if self.is_tree(i as isize, j as isize) {
+                    trees.push((i as isize, j as isize));
+                }
+            }
+        }
+
+        trees
     }
 }
 
@@ -70,8 +83,22 @@ fn main() {
             }
         }
     }
-
     println!("result {}", total_squares);
+
+    // part 2
+    let trees_coordinates = field.trees_coordinates();
+    let mut count = 0;
+    for (i, a) in trees_coordinates.iter().enumerate() {
+        for (_, b) in trees_coordinates.iter().skip(i + 1).enumerate() {
+            // d = B - A; rot(d) = (-dc, dr)
+            let (dr, dc) = (b.0 - a.0, b.1 - a.1);
+            let (rr, rc) = (-dc, dr);
+            if field.is_tree(a.0 + rr, a.1 + rc) && field.is_tree(b.0 + rr, b.1 + rc) {
+                count += 1;
+            }
+        }
+    }
+    println!("result 2: {}", count / 2);
 }
 
 fn identify_sides_on_same_row(field: &Field, i: usize, j: usize) -> Option<Vec<usize>> {
