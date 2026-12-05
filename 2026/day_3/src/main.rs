@@ -1,4 +1,4 @@
-use std::fs::{self};
+use std::fs;
 
 use std::str::FromStr;
 
@@ -6,6 +6,8 @@ use std::str::FromStr;
 pub struct Field {
     cells: Vec<Vec<char>>,
 }
+
+type Point = (isize, isize);
 
 #[derive(Debug)]
 pub enum ParseFieldError {
@@ -18,29 +20,45 @@ pub enum ParseFieldError {
 }
 
 impl Field {
-    fn is_tree(&self, i: isize, j: isize) -> bool {
-        if i < 0
-            || j < 0
-            || i >= self.cells.len() as isize
-            || j >= self.cells.first().unwrap().len() as isize
-        {
+    fn is_tree(&self, (row, col): Point) -> bool {
+        let (Ok(row), Ok(col)) = (usize::try_from(row), usize::try_from(col)) else {
             return false;
-        }
-
-        return *self.cells.get(i as usize).unwrap().get(j as usize).unwrap() == '#';
+        };
+        self.cells.get(row).and_then(|r| r.get(col)) == Some(&'#')
     }
 
-    fn trees_coordinates(&self) -> Vec<(isize, isize)> {
-        let mut trees = Vec::new();
-        for (i, row) in self.cells.iter().enumerate() {
-            for (j, _) in row.iter().enumerate() {
-                if self.is_tree(i as isize, j as isize) {
-                    trees.push((i as isize, j as isize));
+    fn trees(&self) -> Vec<Point> {
+        self.cells
+            .iter()
+            .enumerate()
+            .flat_map(|(row, cells)| {
+                cells
+                    .iter()
+                    .enumerate()
+                    .filter(|&(_, &cell)| cell == '#')
+                    .map(move |(col, _)| (row as isize, col as isize))
+            })
+            .collect()
+    }
+
+    fn closes_square(&self, (ar, ac): Point, (br, bc): Point) -> bool {
+        // d = B - A; rot(d) = (-dc, dr)
+        let (rr, rc) = (-(bc - ac), br - ar);
+        self.is_tree((ar + rr, ac + rc)) && self.is_tree((br + rr, bc + rc))
+    }
+
+    fn square_edges(&self) -> Vec<(Point, Point)> {
+        let trees = self.trees();
+        let mut edges = Vec::new();
+        for (i, &a) in trees.iter().enumerate() {
+            for &b in &trees[i + 1..] {
+                // slice em vez de .skip(i+1).enumerate()
+                if self.closes_square(a, b) {
+                    edges.push((a, b));
                 }
             }
         }
-
-        trees
+        edges
     }
 }
 
@@ -64,76 +82,18 @@ impl FromStr for Field {
 }
 
 fn main() {
-    let input: String = fs::read_to_string("input.txt").unwrap().trim().into();
-
-    let field: Field = input.parse().unwrap();
-    let mut total_squares = 0;
+    let field: Field = fs::read_to_string("input.txt")
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
 
     // part 1
-    for (i, row) in field.cells.iter().enumerate() {
-        for (j, element) in row.iter().enumerate() {
-            if *element == '.' {
-                continue;
-            }
+    let edges = field.square_edges();
+    let aligned = edges.iter().filter(|((ar, _), (br, _))| ar == br).count();
 
-            let sides = identify_sides_on_same_row(&field, i, j);
-            if let Some(sides) = sides {
-                let squares = verifiy_matches(&field, &sides, (i, j));
-                total_squares += squares;
-            }
-        }
-    }
-    println!("result {}", total_squares);
+    println!("result {aligned}");
 
     // part 2
-    let trees_coordinates = field.trees_coordinates();
-    let mut count = 0;
-    for (i, a) in trees_coordinates.iter().enumerate() {
-        for (_, b) in trees_coordinates.iter().skip(i + 1).enumerate() {
-            // d = B - A; rot(d) = (-dc, dr)
-            let (dr, dc) = (b.0 - a.0, b.1 - a.1);
-            let (rr, rc) = (-dc, dr);
-            if field.is_tree(a.0 + rr, a.1 + rc) && field.is_tree(b.0 + rr, b.1 + rc) {
-                count += 1;
-            }
-        }
-    }
-    println!("result 2: {}", count / 2);
-}
-
-fn identify_sides_on_same_row(field: &Field, i: usize, j: usize) -> Option<Vec<usize>> {
-    let mut possible_options = Vec::new();
-    for (position, _) in field.cells.get(i).unwrap().iter().enumerate() {
-        if position <= j {
-            continue;
-        }
-        if field.is_tree(i as isize, position as isize) {
-            possible_options.push(position);
-        }
-    }
-    if possible_options.len() > 0 {
-        return Some(possible_options);
-    }
-    None
-}
-
-fn verifiy_matches(field: &Field, sides: &Vec<usize>, position: (usize, usize)) -> usize {
-    let mut matches = 0;
-    for side in sides {
-        let side_length = side - position.1;
-        if field.cells.len() <= position.0 + side_length {
-            continue;
-        }
-
-        if field.is_tree((position.0 + side_length) as isize, position.1 as isize)
-            && field.is_tree(
-                (position.0 + side_length) as isize,
-                (position.1 + side_length) as isize,
-            )
-        {
-            matches += 1;
-        }
-    }
-
-    matches
+    println!("result 2: {}", edges.len() / 2);
 }
