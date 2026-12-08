@@ -10,6 +10,10 @@ fn main() {
         result += repeats;
     }
     println!("{result}");
+
+    // part 2
+    let input: String = input.lines().collect();
+    println!("{}", count_repeats(&input));
 }
 
 fn count_repeats(line: &str) -> usize {
